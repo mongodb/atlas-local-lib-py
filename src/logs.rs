@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use pyo3::exceptions::PyValueError;
 
@@ -28,14 +29,24 @@ fn parse_tail(lines: Option<i64>) -> PyResult<Tail> {
         .map_err(|_| PyValueError::new_err("tail must be a non-negative number of lines"))
 }
 
+fn to_timestamp(datetime: DateTime<Utc>) -> PyResult<Timestamp> {
+    let invalid = || PyValueError::new_err(format!("unsupported datetime: {datetime}"));
+
+    let second = datetime.timestamp();
+    let nanosecond = i32::try_from(datetime.timestamp_subsec_nanos());
+    let nanosecond = nanosecond.map_err(|_| invalid())?;
+
+    Timestamp::new(second, nanosecond).map_err(|_| invalid())
+}
+
 fn build_logs_options(args: LogsArgs) -> PyResult<LogsOptions> {
     Ok(LogsOptions {
         stdout: args.stdout,
         stderr: args.stderr,
         tail: Some(parse_tail(args.tail)?),
         timestamps: args.timestamps,
-        since: args.since,
-        until: args.until,
+        since: args.since.map(to_timestamp).transpose()?,
+        until: args.until.map(to_timestamp).transpose()?,
     })
 }
 
@@ -131,7 +142,7 @@ impl LocalDeployment {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
+    use chrono::{NaiveDate, TimeZone};
 
     use super::*;
 
@@ -176,6 +187,8 @@ mod tests {
     fn test_all_fields_are_mapped() {
         let since = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
         let until = Utc.with_ymd_and_hms(2026, 1, 1, 1, 0, 0).unwrap();
+        let expected_since = Timestamp::new(1_767_225_600, 0).unwrap();
+        let expected_until = Timestamp::new(1_767_229_200, 0).unwrap();
 
         let options = build_logs_options(LogsArgs {
             stdout: false,
@@ -191,7 +204,42 @@ mod tests {
         assert!(options.stderr);
         assert_eq!(options.tail, Some(Tail::Number(10)));
         assert!(options.timestamps);
-        assert_eq!(options.since, Some(since));
-        assert_eq!(options.until, Some(until));
+        assert_eq!(options.since, Some(expected_since));
+        assert_eq!(options.until, Some(expected_until));
+    }
+
+    #[test]
+    fn test_subsecond_precision_is_preserved() {
+        let datetime = Utc.timestamp_opt(1_767_225_600, 123_456_789).unwrap();
+
+        let timestamp = to_timestamp(datetime).unwrap();
+
+        assert_eq!(timestamp.as_second(), 1_767_225_600);
+        assert_eq!(timestamp.subsec_nanosecond(), 123_456_789);
+    }
+
+    #[test]
+    fn test_pre_epoch_datetime_is_converted() {
+        let datetime = Utc.timestamp_opt(-2, 500_000_000).unwrap();
+
+        let timestamp = to_timestamp(datetime).unwrap();
+
+        assert_eq!(timestamp, Timestamp::new(-1, -500_000_000).unwrap());
+    }
+
+    #[test]
+    fn test_leap_second_is_rejected() {
+        let leap_second = NaiveDate::from_ymd_opt(2016, 12, 31)
+            .unwrap()
+            .and_hms_nano_opt(23, 59, 59, 1_500_000_000)
+            .unwrap()
+            .and_utc();
+
+        Python::initialize();
+        Python::attach(|py| {
+            let error = to_timestamp(leap_second).unwrap_err();
+
+            assert!(error.is_instance_of::<PyValueError>(py));
+        });
     }
 }

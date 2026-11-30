@@ -38,6 +38,7 @@ version = "1.0.1"
 dependencies = [
  "atlas-local",
  "chrono",
+ "jiff",
  "pyo3",
  "tokio",
 ]

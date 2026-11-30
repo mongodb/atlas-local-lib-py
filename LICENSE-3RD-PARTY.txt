@@ -13,9 +13,9 @@ THIRD PARTY LICENSES
 This file lists the licenses of the projects used in atlas-local-lib-py.
 
 OVERVIEW OF LICENSES:
-- Apache License 2.0 (96 dependencies)
+- Apache License 2.0 (97 dependencies)
+- MIT License (20 dependencies)
 - Unicode License v3 (19 dependencies)
-- MIT License (18 dependencies)
 
 -----------------------------------------------------------------------------
                         Apache License 2.0
@@ -883,7 +883,7 @@ Software.
 -----------------------------------------------------------------------------
                         Apache License 2.0
         applies to:
-        - atlas-local 0.9.0 (https://github.com/mongodb/atlas-local-lib)
+        - atlas-local 0.10.0 (https://github.com/mongodb/atlas-local-lib)
 -----------------------------------------------------------------------------
 
                                  Apache License
@@ -3216,6 +3216,7 @@ limitations under the License.
         - itoa 1.0.18 (https://github.com/dtolnay/itoa)
         - libc 0.2.186 (https://github.com/rust-lang/libc)
         - pin-project-lite 0.2.17 (https://github.com/taiki-e/pin-project-lite)
+        - portable-atomic-util 0.2.8 (https://github.com/taiki-e/portable-atomic-util)
         - portable-atomic 1.13.1 (https://github.com/taiki-e/portable-atomic)
         - proc-macro2 1.0.106 (https://github.com/dtolnay/proc-macro2)
         - pyo3-build-config 0.30.1 (https://github.com/pyo3/pyo3)
@@ -3979,6 +3980,8 @@ DEALINGS IN THE SOFTWARE.
 -----------------------------------------------------------------------------
                         MIT License
         applies to:
+        - jiff-core 1.0.2 (https://github.com/BurntSushi/jiff)
+        - jiff 1.0.3 (https://github.com/BurntSushi/jiff)
         - memchr 2.8.3 (https://github.com/BurntSushi/memchr)
 -----------------------------------------------------------------------------
 
