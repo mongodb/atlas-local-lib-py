@@ -1,6 +1,7 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::types::{PyDateTime, PyDelta, PyDeltaAccess, PyTzInfo, PyTzInfoAccess};
 
 use atlas_local::models::{LogsOptions, Tail};
 
@@ -14,8 +15,38 @@ struct LogsArgs {
     stderr: bool,
     tail: Option<i64>,
     timestamps: bool,
-    since: Option<DateTime<Utc>>,
-    until: Option<DateTime<Utc>>,
+    since: Option<Timestamp>,
+    until: Option<Timestamp>,
+}
+
+struct UtcTimestamp(Timestamp);
+
+impl FromPyObject<'_, '_> for UtcTimestamp {
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        let py = ob.py();
+        let datetime = ob.cast::<PyDateTime>()?;
+
+        let Some(tzinfo) = datetime.get_tzinfo() else {
+            return Err(PyTypeError::new_err(
+                "expected a datetime with non-None tzinfo",
+            ));
+        };
+        let utc = PyTzInfo::utc(py)?;
+        if !tzinfo.eq(utc)? {
+            return Err(PyValueError::new_err("expected datetime.timezone.utc"));
+        }
+
+        let epoch = PyDateTime::from_timestamp(py, 0.0, Some(&*utc))?;
+        let delta = datetime.sub(epoch)?.cast_into::<PyDelta>()?;
+        let second = i64::from(delta.get_days()) * 86_400 + i64::from(delta.get_seconds());
+        let nanosecond = delta.get_microseconds() * 1_000;
+
+        Timestamp::new(second, nanosecond)
+            .map(Self)
+            .map_err(|_| PyValueError::new_err("unsupported datetime"))
+    }
 }
 
 fn parse_tail(lines: Option<i64>) -> PyResult<Tail> {
@@ -75,8 +106,8 @@ impl LocalDeployment {
         stderr: bool,
         tail: Option<i64>,
         timestamps: bool,
-        since: Option<DateTime<Utc>>,
-        until: Option<DateTime<Utc>>,
+        since: Option<UtcTimestamp>,
+        until: Option<UtcTimestamp>,
     ) -> PyResult<Vec<String>> {
         run_get_logs(
             py,
@@ -86,8 +117,8 @@ impl LocalDeployment {
                 stderr,
                 tail,
                 timestamps,
-                since,
-                until,
+                since: since.map(|since| since.0),
+                until: until.map(|until| until.0),
             },
         )
     }
@@ -111,8 +142,8 @@ impl LocalDeployment {
         stderr: bool,
         tail: Option<i64>,
         timestamps: bool,
-        since: Option<DateTime<Utc>>,
-        until: Option<DateTime<Utc>>,
+        since: Option<UtcTimestamp>,
+        until: Option<UtcTimestamp>,
     ) -> PyResult<Vec<String>> {
         run_get_logs(
             py,
@@ -122,8 +153,8 @@ impl LocalDeployment {
                 stderr,
                 tail,
                 timestamps,
-                since,
-                until,
+                since: since.map(|since| since.0),
+                until: until.map(|until| until.0),
             },
         )
     }
@@ -131,7 +162,7 @@ impl LocalDeployment {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
+    use pyo3::types::PyDict;
 
     use super::*;
 
@@ -174,8 +205,8 @@ mod tests {
 
     #[test]
     fn test_all_fields_are_mapped() {
-        let since = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
-        let until = Utc.with_ymd_and_hms(2026, 1, 1, 1, 0, 0).unwrap();
+        let since = Timestamp::new(1_767_225_600, 0).unwrap();
+        let until = Timestamp::new(1_767_229_200, 0).unwrap();
 
         let options = build_logs_options(LogsArgs {
             stdout: false,
@@ -193,5 +224,73 @@ mod tests {
         assert!(options.timestamps);
         assert_eq!(options.since, Some(since));
         assert_eq!(options.until, Some(until));
+    }
+
+    fn extract(expression: &str) -> PyResult<Timestamp> {
+        Python::initialize();
+        Python::attach(|py| {
+            let globals = PyDict::new(py);
+            py.run(c"import datetime as dt", Some(&globals), None)?;
+            let code = std::ffi::CString::new(expression).unwrap();
+            let datetime = py.eval(&code, Some(&globals), None)?;
+
+            datetime
+                .extract::<UtcTimestamp>()
+                .map(|timestamp| timestamp.0)
+        })
+    }
+
+    #[test]
+    fn test_utc_datetime_is_converted() {
+        let timestamp =
+            extract("dt.datetime(2026, 1, 1, 0, 0, 0, 123456, tzinfo=dt.timezone.utc)").unwrap();
+
+        assert_eq!(
+            timestamp,
+            Timestamp::new(1_767_225_600, 123_456_000).unwrap()
+        );
+    }
+
+    #[test]
+    fn test_pre_epoch_datetime_is_converted() {
+        let timestamp =
+            extract("dt.datetime(1969, 12, 31, 23, 59, 58, 500000, tzinfo=dt.timezone.utc)")
+                .unwrap();
+
+        assert_eq!(timestamp, Timestamp::new(-1, -500_000_000).unwrap());
+    }
+
+    #[test]
+    fn test_naive_datetime_is_rejected() {
+        let error = extract("dt.datetime(2026, 1, 1)").unwrap_err();
+
+        Python::attach(|py| {
+            assert!(error.is_instance_of::<PyTypeError>(py));
+            assert_eq!(
+                error.value(py).to_string(),
+                "expected a datetime with non-None tzinfo"
+            );
+        });
+    }
+
+    #[test]
+    fn test_non_utc_datetime_is_rejected() {
+        let error = extract("dt.datetime(2026, 1, 1, tzinfo=dt.timezone(dt.timedelta(hours=1)))")
+            .unwrap_err();
+
+        Python::attach(|py| {
+            assert!(error.is_instance_of::<PyValueError>(py));
+            assert_eq!(
+                error.value(py).to_string(),
+                "expected datetime.timezone.utc"
+            );
+        });
+    }
+
+    #[test]
+    fn test_non_datetime_is_rejected() {
+        let error = extract("0").unwrap_err();
+
+        Python::attach(|py| assert!(error.is_instance_of::<PyTypeError>(py)));
     }
 }
