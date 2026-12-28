@@ -13,7 +13,7 @@ THIRD PARTY LICENSES
 This file lists the licenses of the projects used in atlas-local-lib-py.
 
 OVERVIEW OF LICENSES:
-- Apache License 2.0 (73 dependencies)
+- Apache License 2.0 (74 dependencies)
 - MIT License (20 dependencies)
 - Unicode License v3 (19 dependencies)
 
@@ -458,6 +458,7 @@ Software.
 -----------------------------------------------------------------------------
                         Apache License 2.0
         applies to:
+        - windows-link 0.101.0 (https://github.com/microsoft/windows-rs)
         - windows-link 0.2.1 (https://github.com/microsoft/windows-rs)
         - windows-sys 0.61.2 (https://github.com/microsoft/windows-rs)
 -----------------------------------------------------------------------------
@@ -2778,7 +2779,7 @@ limitations under the License.
         - bollard-stubs 1.57.0-rc.29.10.0 (https://github.com/fussybeaver/bollard)
         - inventory 0.3.24 (https://github.com/dtolnay/inventory)
         - itoa 1.0.18 (https://github.com/dtolnay/itoa)
-        - libc 0.2.186 (https://github.com/rust-lang/libc)
+        - libc 0.2.192 (https://github.com/rust-lang/libc)
         - pin-project-lite 0.2.17 (https://github.com/taiki-e/pin-project-lite)
         - portable-atomic-util 0.2.8 (https://github.com/taiki-e/portable-atomic-util)
         - portable-atomic 1.13.1 (https://github.com/taiki-e/portable-atomic)
@@ -2885,7 +2886,7 @@ limitations under the License.
 -----------------------------------------------------------------------------
                         MIT License
         applies to:
-        - mio 1.2.2 (https://github.com/tokio-rs/mio)
+        - mio 1.2.6 (https://github.com/tokio-rs/mio)
 -----------------------------------------------------------------------------
 
 Copyright (c) 2014 Carl Lerche and other MIO contributors
@@ -3233,7 +3234,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
                         MIT License
         applies to:
         - tokio-util 0.7.18 (https://github.com/tokio-rs/tokio)
-        - tokio 1.54.2 (https://github.com/tokio-rs/tokio)
+        - tokio 1.55.0 (https://github.com/tokio-rs/tokio)
 -----------------------------------------------------------------------------
 
 MIT License
